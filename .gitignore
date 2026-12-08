@@ -1,0 +1,20 @@
+# Bases de datos locales y backups (NUNCA subir a GitHub)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Entorno virtual y caché de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Variables de entorno y archivos del sistema
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.lnk
+Aegis1.png

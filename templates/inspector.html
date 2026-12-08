@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Inspector de Base de Datos Cruda — Aegis{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h3 class="mb-1">🔍 Inspector de Base de Datos Cruda (SQLite)</h3>
+    <p class="text-muted small mb-0">
+      Esto es exactamente lo que existe en <code>{{ db_path }}</code>.
+      <strong>Ni siquiera tu email está en texto plano</strong>: el archivo es seguro para respaldar en Drive, OneDrive o un pendrive.
+    </p>
+  </div>
+  <div class="text-end">
+    <span class="badge text-bg-success fs-6">DEKs activas en RAM: {{ active_deks_count }}</span>
+  </div>
+</div>
+
+<div class="alert alert-secondary small py-2 mb-3">
+  <strong>Salt de búsqueda de bóveda (<code>vault_meta.email_lookup_salt</code>):</strong>
+  <span class="crypto-chip">{{ lookup_salt_b64 }}</span>
+</div>
+
+<!-- Tabla usuarios -->
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-dark text-white fw-semibold">
+    Tabla <code>usuarios</code> ({{ raw_users|length }} fila)
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-top mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Identidad Cifrada (Cero texto plano)</th>
+            <th><code>hash_login</code> (Argon2id PHC)</th>
+            <th>DEK Envuelta (Contraseña)</th>
+            <th>DEK Envuelta (Recovery Key)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in raw_users %}
+            <tr class="mono">
+              <td>
+                <div><strong>lookup_hash (Argon2id):</strong> <span class="crypto-chip">{{ u.email_lookup_hash }}</span></div>
+                <div class="mt-1"><strong>email nonce:</strong> <span class="crypto-chip">{{ u.nonce_email_b64 }}</span></div>
+                <div class="mt-1"><strong>email ct:</strong> <span class="crypto-chip">{{ u.email_ct_b64 }}</span></div>
+                <div class="mt-1"><strong>email tag:</strong> <span class="crypto-chip">{{ u.email_tag_b64 }}</span></div>
+              </td>
+              <td><span class="crypto-chip">{{ u.hash_login }}</span></td>
+              <td>
+                <div><strong>salt_kek:</strong> <span class="crypto-chip">{{ u.salt_kek_b64 }}</span></div>
+                <div class="mt-1"><strong>nonce_kek:</strong> <span class="crypto-chip">{{ u.nonce_kek_b64 }}</span></div>
+                <div class="mt-1"><strong>dek_ct:</strong> <span class="crypto-chip">{{ u.dek_ct_b64 }}</span></div>
+                <div class="mt-1"><strong>gcm_tag:</strong> <span class="crypto-chip">{{ u.dek_tag_b64 }}</span></div>
+              </td>
+              <td>
+                <div><strong>salt_rec:</strong> <span class="crypto-chip">{{ u.salt_rec_b64 }}</span></div>
+                <div class="mt-1"><strong>nonce_rec:</strong> <span class="crypto-chip">{{ u.nonce_rec_b64 }}</span></div>
+                <div class="mt-1"><strong>rec_ct:</strong> <span class="crypto-chip">{{ u.rec_ct_b64 }}</span></div>
+                <div class="mt-1"><strong>gcm_tag:</strong> <span class="crypto-chip">{{ u.rec_tag_b64 }}</span></div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Tabla credenciales -->
+<div class="card shadow-sm">
+  <div class="card-header bg-dark text-white fw-semibold">
+    Tabla <code>credenciales</code> ({{ raw_creds|length }} filas)
+  </div>
+  <div class="card-body p-0">
+    {% if raw_creds %}
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm align-top mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Servicio (AES-256-GCM)</th>
+              <th>Usuario (AES-256-GCM)</th>
+              <th>Password (AES-256-GCM)</th>
+              <th>Blind Indexes (HMAC-SHA256)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in raw_creds %}
+              <tr class="mono">
+                <td>#{{ r.id }}<br><small class="text-muted">{{ r.actualizado_en }}</small></td>
+                <td>
+                  <div><strong>n:</strong> <span class="crypto-chip">{{ r.nonce_servicio_b64 }}</span></div>
+                  <div class="mt-1"><strong>ct:</strong> <span class="crypto-chip">{{ r.servicio_ct_b64 }}</span></div>
+                  <div class="mt-1"><strong>tag:</strong> <span class="crypto-chip">{{ r.servicio_tag_b64 }}</span></div>
+                </td>
+                <td>
+                  <div><strong>n:</strong> <span class="crypto-chip">{{ r.nonce_usuario_b64 }}</span></div>
+                  <div class="mt-1"><strong>ct:</strong> <span class="crypto-chip">{{ r.usuario_ct_b64 }}</span></div>
+                  <div class="mt-1"><strong>tag:</strong> <span class="crypto-chip">{{ r.usuario_tag_b64 }}</span></div>
+                </td>
+                <td>
+                  <div><strong>n:</strong> <span class="crypto-chip">{{ r.nonce_password_b64 }}</span></div>
+                  <div class="mt-1"><strong>ct:</strong> <span class="crypto-chip">{{ r.password_ct_b64 }}</span></div>
+                  <div class="mt-1"><strong>tag:</strong> <span class="crypto-chip">{{ r.password_tag_b64 }}</span></div>
+                </td>
+                <td>
+                  <div><strong>servicio:</strong> <span class="crypto-chip">{{ r.servicio_blind_index }}</span></div>
+                  <div class="mt-1"><strong>usuario:</strong> <span class="crypto-chip">{{ r.usuario_blind_index }}</span></div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-4 text-center text-muted">No hay credenciales almacenadas todavía.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

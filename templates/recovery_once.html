@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Guardá tu Recovery Key — Aegis{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card border-warning shadow-sm">
+      <div class="card-header bg-warning text-dark fw-semibold">
+        ⚠️ Recovery Key de Emergencia — Anotala en papel (Se muestra UNA SOLA VEZ)
+      </div>
+      <div class="card-body p-4">
+        <p class="mb-3">
+          Bóveda creada para <strong>{{ email }}</strong>. Esta clave de 128 bits es el único respaldo
+          capaz de abrir tu <strong>DEK</strong> si algún día olvidás tu contraseña maestra.
+          <strong>Guardala en papel en un lugar seguro de tu casa</strong> y nunca en la misma nube donde
+          guardes el archivo <code>boveda_segura.db</code>.
+        </p>
+
+        <div class="p-3 bg-dark text-warning rounded text-center fs-5 mono user-select-all mb-3" id="recoveryKeyBox">
+          {{ recovery_key }}
+        </div>
+
+        <div class="d-flex gap-2 justify-content-between align-items-center">
+          <button type="button" class="btn btn-outline-secondary" onclick="copyRecoveryKey()">
+            📋 Copiar Recovery Key
+          </button>
+          <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+            Ya la anoté en papel, entrar a mi Bóveda →
+          </a>
+        </div>
+        <div id="copyFeedback" class="form-text text-success mt-2 d-none">
+          ¡Copiada al portapapeles!
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function copyRecoveryKey() {
+    const text = document.getElementById("recoveryKeyBox").innerText.trim();
+    navigator.clipboard.writeText(text).then(() => {
+      document.getElementById("copyFeedback").classList.remove("d-none");
+    });
+  }
+</script>
+{% endblock %}

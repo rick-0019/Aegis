@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block title %}Mis Claves — Aegis{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Formulario: Nueva Credencial -->
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">
+        ➕ Guardar Nueva Clave
+      </div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('nueva_credencial') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="servicio" class="form-label">Servicio / Sitio</label>
+            <input type="text" class="form-control" id="servicio" name="servicio"
+                   placeholder="Ej: Banco Galicia, Gmail, AFIP..." required>
+          </div>
+          <div class="mb-3">
+            <label for="usuario" class="form-label">Usuario / Email / CUIT</label>
+            <input type="text" class="form-control" id="usuario" name="usuario"
+                   placeholder="Ej: tu_usuario@mail.com" required>
+          </div>
+          <div class="mb-3">
+            <label for="newPasswordInput" class="form-label">Contraseña / PIN</label>
+            <div class="input-group">
+              <input type="password" class="form-control mono" id="newPasswordInput" name="password" required>
+              <button class="btn btn-outline-secondary" type="button" onclick="toggleInput('newPasswordInput')" title="Mostrar / Ocultar">👁</button>
+              <button class="btn btn-outline-primary" type="button" onclick="generateInto('newPasswordInput')" title="Generar contraseña segura">🎲</button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="url" class="form-label">URL / Categoría <span class="text-muted small">(opcional)</span></label>
+            <input type="text" class="form-control" id="url" name="url" placeholder="Ej: https://onlinebanking...">
+          </div>
+          <div class="mb-3">
+            <label for="nota" class="form-label">Notas / Códigos 2FA <span class="text-muted small">(opcional)</span></label>
+            <textarea class="form-control" id="nota" name="nota" rows="2" placeholder="Preguntas de seguridad, PIN cajero, etc."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">🔒 Cifrar y Guardar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Buscador Blind Index + Listado de Claves -->
+  <div class="col-lg-8">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">
+        🔎 Búsqueda Exacta por Blind Index (HMAC-SHA256 en SQLite)
+      </div>
+      <div class="card-body">
+        <form method="get" action="{{ url_for('dashboard') }}" class="row g-2 align-items-center">
+          <div class="col-sm-3">
+            <select name="tipo" class="form-select">
+              <option value="servicio" {% if tipo_busqueda == 'servicio' %}selected{% endif %}>Por Servicio</option>
+              <option value="usuario" {% if tipo_busqueda == 'usuario' %}selected{% endif %}>Por Usuario</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <input type="text" class="form-control" name="buscar" value="{{ buscar }}"
+                   placeholder="Nombre exacto del servicio o usuario...">
+          </div>
+          <div class="col-sm-3 d-flex gap-2">
+            <button type="submit" class="btn btn-dark flex-fill">Buscar</button>
+            {% if buscar %}
+              <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">✕</a>
+            {% endif %}
+          </div>
+        </form>
+
+        {% if computed_blind_index %}
+          <div class="alert alert-info mt-3 mb-0 py-2 small">
+            <strong>HMAC-SHA256 ({{ tipo_busqueda }}):</strong>
+            <span class="crypto-chip">{{ computed_blind_index }}</span>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">
+          📂 Claves Descifradas en Memoria
+          <span class="badge text-bg-secondary ms-1">{{ credenciales|length }} / {{ total_count }}</span>
+        </span>
+        <input type="search" id="quickFilter" class="form-control form-control-sm" style="max-width: 240px;"
+               placeholder="Filtro rápido en pantalla...">
+      </div>
+
+      <div class="card-body p-0">
+        {% if credenciales %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="credsTable">
+              <thead class="table-light">
+                <tr>
+                  <th>Servicio</th>
+                  <th>Usuario</th>
+                  <th>Contraseña</th>
+                  <th>Notas</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in credenciales %}
+                  <tr data-search="{{ (c.servicio ~ ' ' ~ c.usuario ~ ' ' ~ c.url ~ ' ' ~ c.nota)|lower }}">
+                    <td>
+                      <div class="fw-semibold">{{ c.servicio }}</div>
+                      {% if c.url %}
+                        <div class="small text-muted mono">{{ c.url }}</div>
+                      {% endif %}
+                      {% if c.integridad_ok %}
+                        <span class="badge text-bg-success" style="font-size:0.68rem;">AEAD OK</span>
+                      {% else %}
+                        <span class="badge text-bg-danger" style="font-size:0.68rem;">TAMPER!</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="mono">{{ c.usuario }}</span>
+                        <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none"
+                                onclick="copySecret({{ c.usuario|tojson }}, 'Usuario')" title="Copiar usuario">📋</button>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="pwd-mask" id="pwd-text-{{ c.id }}" data-secret="{{ c.password }}" data-visible="0">••••••••••••</span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                onclick="toggleRowPassword({{ c.id }})" title="Ver / Ocultar">👁</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
+                                onclick="copySecret({{ c.password|tojson }}, 'Contraseña')" title="Copiar contraseña">📋</button>
+                      </div>
+                    </td>
+                    <td class="small text-muted" style="max-width: 180px;">{{ c.nota or '—' }}</td>
+                    <td class="text-end text-nowrap">
+                      <button type="button" class="btn btn-sm btn-outline-secondary"
+                              onclick='openEditModal({{ c.id }}, {{ c.servicio|tojson }}, {{ c.usuario|tojson }}, {{ c.password|tojson }}, {{ c.url|tojson }}, {{ c.nota|tojson }})'>
+                        Editar
+                      </button>
+                      <form method="post" action="{{ url_for('eliminar_credencial', cred_id=c.id) }}" class="d-inline m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                onclick="return confirm('¿Eliminar esta credencial de la bóveda?')">
+                          Borrar
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-4 text-center text-muted">
+            {% if buscar %}
+              No se encontraron claves con Blind Index exacto para <strong>{{ buscar }}</strong>.
+            {% else %}
+              Tu bóveda está vacía. Empezá cargando tus primeras claves de la libreta en el panel izquierdo.
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="copyToast" class="alert alert-success py-2 px-3 small mt-3 d-none"></div>
+  </div>
+</div>
+
+<!-- Modal de Edición -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" id="editForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title">Editar Credencial (Re-cifrado con nuevos nonces)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="editServicio" class="form-label">Servicio / Sitio</label>
+            <input type="text" class="form-control" id="editServicio" name="servicio" required>
+          </div>
+          <div class="mb-3">
+            <label for="editUsuario" class="form-label">Usuario / Email</label>
+            <input type="text" class="form-control" id="editUsuario" name="usuario" required>
+          </div>
+          <div class="mb-3">
+            <label for="editPassword" class="form-label">Contraseña / PIN</label>
+            <div class="input-group">
+              <input type="password" class="form-control mono" id="editPassword" name="password" required>
+              <button class="btn btn-outline-secondary" type="button" onclick="toggleInput('editPassword')">👁</button>
+              <button class="btn btn-outline-primary" type="button" onclick="generateInto('editPassword')">🎲</button>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="editUrl" class="form-label">URL / Categoría</label>
+            <input type="text" class="form-control" id="editUrl" name="url">
+          </div>
+          <div class="mb-3">
+            <label for="editNota" class="form-label">Notas</label>
+            <textarea class="form-control" id="editNota" name="nota" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  let clipboardTimer = null;
+
+  function toggleInput(id) {
+    const el = document.getElementById(id);
+    el.type = el.type === "password" ? "text" : "password";
+  }
+
+  async function generateInto(id) {
+    const resp = await fetch("{{ url_for('api_generar_password') }}?length=20");
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const el = document.getElementById(id);
+    el.value = data.password;
+    el.type = "text";
+  }
+
+  function toggleRowPassword(id) {
+    const el = document.getElementById("pwd-text-" + id);
+    const visible = el.getAttribute("data-visible") === "1";
+    if (visible) {
+      el.textContent = "••••••••••••";
+      el.setAttribute("data-visible", "0");
+    } else {
+      el.textContent = el.getAttribute("data-secret");
+      el.setAttribute("data-visible", "1");
+    }
+  }
+
+  function copySecret(value, label) {
+    navigator.clipboard.writeText(value).then(() => {
+      const toast = document.getElementById("copyToast");
+      toast.textContent = label + " copiada al portapapeles (se intentará limpiar en 20 segundos).";
+      toast.classList.remove("d-none");
+      if (clipboardTimer) clearTimeout(clipboardTimer);
+      clipboardTimer = setTimeout(() => {
+        navigator.clipboard.writeText("").catch(() => {});
+        toast.classList.add("d-none");
+      }, 20000);
+    });
+  }
+
+  function openEditModal(id, servicio, usuario, password, url, nota) {
+    document.getElementById("editForm").action = "/credenciales/" + id + "/editar";
+    document.getElementById("editServicio").value = servicio;
+    document.getElementById("editUsuario").value = usuario;
+    const pwdEl = document.getElementById("editPassword");
+    pwdEl.value = password;
+    pwdEl.type = "password";
+    document.getElementById("editUrl").value = url || "";
+    document.getElementById("editNota").value = nota || "";
+    new bootstrap.Modal(document.getElementById("editModal")).show();
+  }
+
+  const quickFilter = document.getElementById("quickFilter");
+  if (quickFilter) {
+    quickFilter.addEventListener("input", function () {
+      const q = this.value.trim().toLowerCase();
+      document.querySelectorAll("#credsTable tbody tr").forEach((tr) => {
+        const hay = tr.getAttribute("data-search") || "";
+        tr.style.display = hay.includes(q) ? "" : "none";
+      });
+    });
+  }
+</script>
+{% endblock %}

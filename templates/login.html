@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Desbloquear — Aegis{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <div class="text-center mb-3">
+          <img src="{{ url_for('static', filename='img/aegis.png') }}" alt="Aegis" width="72" height="72" class="rounded shadow-sm mb-2">
+          <h4 class="card-title mb-1">Desbloquear Aegis</h4>
+        </div>
+        <p class="text-muted small mb-4">
+          Ni siquiera tu identificador se guarda en texto plano en SQLite. Al iniciar sesión se
+          deriva tu <strong>KEK</strong> con Argon2id y se carga tu <strong>DEK</strong> solo en RAM.
+        </p>
+
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="email" class="form-label">Email o Alias de Cuenta</label>
+            <input type="text" class="form-control" id="email" name="email" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label for="password" class="form-label">Contraseña Maestra</label>
+            <input type="password" class="form-control" id="password" name="password" required>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Desbloquear Bóveda</button>
+        </form>
+
+        <hr class="my-4">
+        <div class="d-flex justify-content-between small">
+          <a href="{{ url_for('registro') }}">Crear nueva bóveda</a>
+          <a href="{{ url_for('recuperar') }}">¿Olvidaste tu clave? Usar Recovery Key</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

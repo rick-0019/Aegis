@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Recuperar Bóveda — Aegis{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h4 class="card-title mb-1">Recuperar Bóveda con Recovery Key</h4>
+        <p class="text-muted small mb-4">
+          Usá la <strong>Recovery Key</strong> anotada en papel al crear tu bóveda. Se abrirá tu copia
+          de respaldo de la <strong>DEK</strong> y se volverá a envolver con tu nueva contraseña maestra.
+        </p>
+
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="email" class="form-label">Email o Alias de Cuenta</label>
+            <input type="text" class="form-control" id="email" name="email" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label for="recovery_key" class="form-label">Recovery Key</label>
+            <input type="text" class="form-control mono" id="recovery_key" name="recovery_key"
+                   placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required>
+          </div>
+          <div class="mb-3">
+            <label for="new_password" class="form-label">Nueva Contraseña Maestra (mín. 10 caracteres)</label>
+            <input type="password" class="form-control" id="new_password" name="new_password" minlength="10" required>
+          </div>
+          <div class="mb-3">
+            <label for="confirm_password" class="form-label">Confirmar Nueva Contraseña</label>
+            <input type="password" class="form-control" id="confirm_password" name="confirm_password" minlength="10" required>
+          </div>
+          <button type="submit" class="btn btn-warning w-100 fw-semibold">
+            Recuperar DEK y Restablecer Clave Maestra
+          </button>
+        </form>
+
+        <hr class="my-4">
+        <div class="text-center small">
+          <a href="{{ url_for('login') }}">← Volver a Desbloquear</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
